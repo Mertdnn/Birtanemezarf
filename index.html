@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zarf</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0509;--dim:#8a6a78;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0509;--dim:#8a6a78}}
+:root[data-theme="dark"]{--bg:#0b0509;--dim:#8a6a78}
+html,body{height:100%;margin:0;background:var(--bg)}
+body{overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#h{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);text-align:center;font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--dim);pointer-events:none;opacity:0;transition:opacity 1.5s}
+</style></head><body>
+<canvas id="c"></canvas><div id="h">Dokun, zarf açılsın.</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),hint=document.getElementById('h');
+
+// Kartlardaki kelimeler: "you are my ..." diye devam eder. Sıra bittikten sonra son mesaj gelir.
+const WORDS=['home','whole life','reason to live','support','hope','beauty','little soldier','baby','way','star','idol','mentor','happiness','best friend','love','everything'];
+const MSG='Gerçekten seni bulmak kaderimin bana en büyük iyiliğiydi, sen hayatımdayken gerçekten her dert aşılabilir her mutluluk kat be kat daha hissedilir. İyi ki varsın ve iyi ki hayatımdasın sevgilim, seni çok seviyorum Şuğram.';
+
+const LC=52,LR=60,ET=36,EB=50,EL=9,ER=42,XM=25,X0=9,X1=42;
+const sm=x=>{x=x<0?0:x>1?1:x;return x*x*(3-2*x)};
+const cl=(x,a,b)=>x<a?a:x>b?b:x;
+const rgba=(r,g,b,a)=>`rgba(${r},${g},${b},${a})`;
+function wrap(s,w){const o=[];let l='';for(const wd of s.split(' ')){if((l+' '+wd).trim().length>w){o.push(l);l=wd}else l=(l+' '+wd).trim()}if(l)o.push(l);return o}
+const ML=wrap(MSG,36),FH=ML.length+8,FT=Math.round(30-FH/2),FB=FT+FH-1;
+
+let W,H,dpr,cw,ch,ox,oy;
+const N=LC*LR,G=new Array(N),C=new Array(N),B=new Array(N);
+const at=(x,y)=>{x=Math.round(x);y=Math.round(y);return x<0||x>=LC||y<0||y>=LR?-1:y*LC+x};
+function put(x,y,c,col){const k=at(x,y);if(k<0)return;G[k]=c;C[k]=col}
+function fill(x,y,col){const k=at(x,y);if(k<0)return;B[k]=col;G[k]=' ';C[k]=''}
+function clr(x,y){const k=at(x,y);if(k<0)return;B[k]='';G[k]=' ';C[k]=''}
+function text(s,x,y,col,n){for(let i=0;i<s.length&&i<n;i++)put(x+i,y,s[i],col)}
+function line(xa,ya,xb,yb,col){
+ if(xa>xb){[xa,xb]=[xb,xa];[ya,yb]=[yb,ya]}
+ const n=xb-xa||1,s=yb>ya?'\\':'/',yy=x=>Math.round(ya+(yb-ya)*(x-xa)/n);
+ for(let x=xa;x<=xb;x++){const y=yy(x),ny=x<xb?yy(x+1):y;put(x,y,x<xb&&ny!==y?s:'_',col)}}
+
+const STARS=Array.from({length:55},(_,i)=>{let s=i*977+13;const r=()=>(s=(s*16807)%2147483647)/2147483647;return[r()*LC,r()*LR,r(),r()]});
+
+let tOpen=-1,idx=0,cards=[],lastTap=-9,fin=null;
+
+function body(a,dy){
+ for(let y=ET;y<=EB;y++)for(let x=EL;x<=ER;x++)fill(x,y+dy,rgba(255,255,255,a));
+ text('for my dearest wife',16,46+dy,rgba(194,69,111,a),99);
+ text('Şuğra',23,48+dy,rgba(168,50,90,a),99);
+}
+function flap(f,a,dy){
+ const ay=ET+7*(1-2*f),cx=(EL+ER)/2,d=Math.abs(ay-ET);
+ if(d>.6){
+  const fc=f<.5?rgba(239,223,230,a):rgba(232,207,218,a);
+  for(let y=Math.ceil(Math.min(ET,ay));y<=Math.floor(Math.max(ET,ay));y++){
+   const hw=Math.max(0,(ER-EL)/2*(f<.5?(ay-y)/d:(y-ay)/d));
+   for(let x=Math.ceil(cx-hw);x<=Math.floor(cx+hw);x++)fill(x,y+dy,fc)}}
+ const lc=rgba(217,169,189,a);
+ line(EL,ET+dy,XM,ay+dy,lc);line(XM,ay+dy,ER,ET+dy,lc);
+ if(f<.2)put(XM,ay+dy,'@',rgba(224,36,94,a));
+}
+function card(c,t){
+ if(c.fin||t<c.t0)return;
+ const u=sm((t-c.t0)/1.8);let top=39+(11-39)*u,a=1;
+ if(c.tx!=null){const v=cl((t-c.tx)/.9,0,1);top-=v*v*34;a=1-v}
+ top=Math.round(top);
+ for(let y=top;y<=top+10;y++)for(let x=X0;x<=X1;x++)clr(x,y);
+ const bc=rgba(255,170,200,a);
+ for(let x=X0+1;x<X1;x++){put(x,top,'-',bc);put(x,top+10,'-',bc)}
+ for(let y=top+1;y<top+10;y++){put(X0,y,'|',bc);put(X1,y,'|',bc)}
+ put(X0,top,'+',bc);put(X1,top,'+',bc);put(X0,top+10,'+',bc);put(X1,top+10,'+',bc);
+ const n=Math.floor((t-c.t0-1)*30);
+ const l1='you are my',l2=c.w.toUpperCase().split('').join(' '),l3='@}->--';
+ const cx=s=>X0+1+Math.floor((X1-X0-1-s.length)/2);
+ text(l1,cx(l1),top+3,rgba(255,150,185,a),n);
+ text(l2,cx(l2),top+5,rgba(255,255,255,a),n-l1.length);
+ text(l3,cx(l3),top+8,rgba(255,110,150,a),n-l1.length-l2.length);
+}
+function finalCard(t){
+ const u=sm((t-fin.t0)/1.4),L=(a,b)=>Math.round(a+(b-a)*u);
+ const x0=L(X0,4),x1=L(X1,47),y0=L(11,FT),y1=L(21,FB);
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)clr(x,y);
+ const bc=rgba(255,170,200,1);
+ for(let x=x0+1;x<x1;x++){put(x,y0,'-',bc);put(x,y1,'-',bc)}
+ for(let y=y0+1;y<y1;y++){put(x0,y,'|',bc);put(x1,y,'|',bc)}
+ put(x0,y0,'+',bc);put(x1,y0,'+',bc);put(x0,y1,'+',bc);put(x1,y1,'+',bc);
+ const n=Math.floor((t-fin.t0-1.5)*40);let o=0;
+ ML.forEach((ln,i)=>{text(ln,x0+1+Math.floor((x1-x0-1-ln.length)/2),y0+3+i,rgba(255,235,242,1),n-o);o+=ln.length});
+ const dc='@}->--';text(dc,x0+1+Math.floor((x1-x0-1-dc.length)/2),y1-2,rgba(255,110,150,1),n-o);
+}
+
+function render(t){
+ G.fill(' ');C.fill('');B.fill('');
+ for(const q of STARS){const tw=Math.sin(t*(1+q[3]*2)+q[2]*40);if(tw<.2)continue;
+  put(q[0],q[1],tw>.8?'*':tw>.5?'+':'.',rgba(255,170,200,.25+.5*tw))}
+ const f=tOpen<0?0:sm((t-tOpen)/.9);
+ let EA=1,EDY=0;if(fin){const v=cl((t-fin.t0)/1.2,0,1);EA=1-v;EDY=v*v*34}
+ const env=EA>.01;
+ if(env&&f>=.5)flap(f,EA,EDY);
+ for(const c of cards)card(c,t);
+ if(env){body(EA,EDY);if(f<.5)flap(f,EA,EDY)}
+ if(fin)finalCard(t);
+ cards=cards.filter(c=>c.tx==null||t-c.tx<.9);
+ ctx.fillStyle='#0b0509';ctx.fillRect(0,0,W,H);
+ ctx.font=`${(cw*1.72).toFixed(1)}px ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace`;
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ for(let j=0;j<LR;j++)for(let i=0;i<LC;i++){const k=j*LC+i;
+  if(B[k]){ctx.fillStyle=B[k];ctx.fillRect(ox+i*cw-.3,oy+j*ch-.3,cw+.6,ch+.6)}
+  if(G[k]!==' '&&C[k]){ctx.fillStyle=C[k];ctx.fillText(G[k],ox+(i+.5)*cw,oy+(j+.5)*ch)}}
+}
+
+function resize(){
+ dpr=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;
+ cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+ cw=Math.max(5,Math.min(W/LC,H/(LR*1.7)));ch=cw*1.7;ox=(W-LC*cw)/2;oy=(H-LR*ch)/2;
+}
+addEventListener('resize',resize);
+resize();
+function loop(now){requestAnimationFrame(loop);render(now/1000)}
+requestAnimationFrame(loop);
+setTimeout(()=>{hint.style.opacity=1},1200);
+
+cv.addEventListener('pointerdown',()=>{
+ const t=performance.now()/1000;if(t-lastTap<.45)return;
+ if(fin){
+  if(t-fin.t0>7){lastTap=t;tOpen=-1;idx=0;cards=[];fin=null;hint.textContent='Dokun, zarf açılsın.';hint.style.opacity=1}
+  return}
+ if(tOpen<0){lastTap=t;tOpen=t;cards.push({w:WORDS[0],t0:t+.95});idx=1;hint.textContent='Dokun.';return}
+ const cur=cards.find(c=>c.tx==null);
+ if(cur&&t-cur.t0<1.8)return;
+ lastTap=t;
+ if(idx>=WORDS.length){if(cur)cur.fin=true;fin={t0:t};hint.style.opacity=0;return}
+ for(const c of cards)if(c.tx==null)c.tx=t;
+ cards.push({w:WORDS[idx],t0:t+.3});idx++;
+});
+</script></body></html>
